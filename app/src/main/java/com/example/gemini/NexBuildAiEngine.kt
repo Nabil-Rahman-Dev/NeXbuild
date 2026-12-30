@@ -84,9 +84,27 @@ class NexBuildAiEngine(private val apiKey: () -> String?) {
             "Give precise, production-ready guidance, real Kotlin/Gradle/XML code, and concise explanations. " +
             "Never suggest unrestricted shell commands or hardcoded secrets. Respect Android edge-to-edge, Material 3, and ARM64 device constraints."
 
-    private fun message(role: String, text: String) = JSONObject()
-        .put("role", role)
-        .put("parts", JSONArray().put(JSONObject().put("text", text)))
+    private fun message(role: String, text: String, jpeg: ByteArray? = null): JSONObject {
+        val parts = JSONArray().put(JSONObject().put("text", text))
+        if (jpeg != null) {
+            val data = android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)
+            parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", data)))
+        }
+        return JSONObject().put("role", role).put("parts", parts)
+    }
+
+    /** Asks for whole project files; returns relative path to content. */
+    suspend fun generateFiles(prompt: String, jpeg: ByteArray?, model: String, allowFailover: Boolean): Map<String, String> {
+        val schema = obj("files" to JSONObject().put("type", "ARRAY").put("items", obj("path" to str(), "content" to str())))
+        val text = executeWithFailover(model, allowFailover, 180_000L, 180_000L) {
+            generate(it, listOf(message("user", prompt, jpeg)), schema, 32_768)
+        }
+        val files = JSONObject(text).getJSONArray("files")
+        return (0 until files.length()).associate {
+            val file = files.getJSONObject(it)
+            file.getString("path").removePrefix("/") to file.getString("content")
+        }
+    }
 
     /** Streams one generateContent call and returns the whole text. */
     private suspend fun generate(
@@ -242,6 +260,7 @@ $fileContext
     suspend fun streamChatReply(
         historyPairs: List<Pair<String, String>>,
         userMessage: String,
+        imageJpeg: ByteArray? = null,
         projectContextSummary: String?,
         primaryModelName: String,
         allowFailover: Boolean,
@@ -253,7 +272,7 @@ $fileContext
             contents.add(message("model", "Understood. I have the active project context ready."))
         }
         historyPairs.takeLast(12).forEach { (role, text) -> contents.add(message(role, text)) }
-        contents.add(message("user", userMessage))
+        contents.add(message("user", userMessage, imageJpeg))
 
         return executeWithFailover(primaryModelName, allowFailover) { model ->
             generate(model, contents) { onChunk(it, model) } to model

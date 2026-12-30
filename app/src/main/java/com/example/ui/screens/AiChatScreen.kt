@@ -69,11 +69,16 @@ fun AiChatScreen(
     activeProject: ProjectEntity?,
     settings: StudioSettings,
     onBack: () -> Unit,
-    onSend: (String) -> Unit,
+    onSend: (String, ByteArray?) -> Unit,
     onClear: () -> Unit,
     onDismissError: () -> Unit
 ) {
     var input by remember { mutableStateOf("") }
+    var image by remember { mutableStateOf<ByteArray?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) image = loadJpeg(context, uri) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, streamingText) {
@@ -130,7 +135,7 @@ fun AiChatScreen(
                     )
                     chips.forEach { suggestion ->
                         AssistChip(
-                            onClick = { onSend(suggestion) },
+                            onClick = { onSend(suggestion, null) },
                             label = { Text(suggestion) },
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
@@ -184,6 +189,9 @@ fun AiChatScreen(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            androidx.compose.material3.TextButton(
+                onClick = { if (image == null) pickImage.launch("image/*") else image = null }
+            ) { Text(if (image == null) "📷" else "📷 ✕") }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it; if (errorMessage != null) onDismissError() },
@@ -195,12 +203,13 @@ fun AiChatScreen(
             IconButton(
                 onClick = {
                     val text = input.trim()
-                    if (text.isNotEmpty()) {
-                        onSend(text)
+                    if (text.isNotEmpty() || image != null) {
+                        onSend(text.ifEmpty { "এই ছবিটা দেখে সমস্যা ও সমাধান বলো।" }, image)
+                        image = null
                         input = ""
                     }
                 },
-                enabled = input.isNotBlank() && streamingText == null,
+                enabled = (input.isNotBlank() || image != null) && streamingText == null,
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(14.dp))

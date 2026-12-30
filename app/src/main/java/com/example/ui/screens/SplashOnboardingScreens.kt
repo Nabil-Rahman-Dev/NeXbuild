@@ -1,5 +1,20 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -65,97 +80,96 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
-    val scale = remember { Animatable(0.82f) }
-    val alpha = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        launch { scale.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
-        launch { alpha.animateTo(1f, tween(550)) }
-        delay(1250)
-        onFinished()
+    val finish by androidx.compose.runtime.rememberUpdatedState(onFinished)
+    var done by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var scene by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var typed by remember { androidx.compose.runtime.mutableStateOf("") }
+    val pop = remember { Animatable(0f) }
+    val progress = remember { Animatable(0f) }
+    val loop = rememberInfiniteTransition(label = "intro")
+    val phase by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "phase")
+    fun leave() {
+        if (!done) {
+            done = true
+            finish()
+        }
     }
 
+    LaunchedEffect(Unit) {
+        launch { progress.animateTo(1f, tween(6200, easing = LinearEasing)) }
+        val lines = listOf("Hey, I am\nNabil Rahman", "Mind It")
+        for ((index, line) in lines.withIndex()) {
+            scene = index
+            pop.snapTo(0f)
+            launch { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 180f)) }
+            for (n in 1..line.length) {
+                typed = line.take(n)
+                delay(55)
+            }
+            delay(700)
+        }
+        scene = 2
+        pop.snapTo(0f)
+        pop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 120f))
+        delay(1900)
+        leave()
+    }
+
+    val accent = NexCobalt
+    val accent2 = NexViolet
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(NexCobalt.copy(alpha = 0.18f), NexObsidian),
-                    radius = 900f
-                )
-            ),
+        modifier = Modifier.fillMaxSize().background(NexObsidian).clickable { leave() },
         contentAlignment = Alignment.Center
     ) {
+        // Rising particles and two rotating neon arcs.
+        Canvas(Modifier.fillMaxSize()) {
+            for (i in 0 until 60) {
+                val x = ((i * 137) % 101) / 101f * size.width
+                val y = (1f - ((((i * 53) % 97) / 97f + phase * (1 + i % 3)) % 1f)) * size.height
+                drawCircle(if (i % 2 == 0) accent else accent2, radius = 2f + i % 5, center = Offset(x, y), alpha = 0.25f + (i % 4) * 0.15f)
+            }
+            listOf(0.42f to accent, 0.48f to accent2).forEachIndexed { index, (factor, color) ->
+                val r = size.width * factor * (0.9f + 0.1f * pop.value)
+                val turn = phase * 360f * (if (index == 0) 2 else -1)
+                drawArc(
+                    color, turn, 110f, false,
+                    topLeft = Offset(center.x - r, center.y - r), size = Size(r * 2, r * 2),
+                    style = Stroke(width = 6f, cap = StrokeCap.Round), alpha = 0.8f
+                )
+            }
+        }
+
         Column(
-            modifier = Modifier
-                .scale(scale.value)
-                .alpha(alpha.value)
-                .padding(32.dp),
+            modifier = Modifier.scale(0.5f + 0.5f * pop.value).alpha(pop.value.coerceIn(0f, 1f)).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .border(1.5.dp, Brush.linearGradient(listOf(NexCobalt, NexViolet)), RoundedCornerShape(28.dp))
-                    .background(NexObsidian),
-                contentAlignment = Alignment.Center
-            ) {
+            if (scene < 2) {
+                Text(
+                    typed,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = if (scene == 0) NexTextPrimary else accent,
+                    textAlign = TextAlign.Center
+                )
+            } else {
                 Image(
                     painter = painterResource(R.drawable.ic_nexbuild_emblem),
                     contentDescription = "NexBuild logo",
-                    modifier = Modifier.size(92.dp),
+                    modifier = Modifier.size(120.dp).rotate((1f - pop.value) * 180f).clip(RoundedCornerShape(30.dp)),
                     contentScale = ContentScale.Crop
                 )
+                Spacer(Modifier.height(20.dp))
+                Text("NexBuild", style = MaterialTheme.typography.displayLarge, color = NexTextPrimary)
+                Spacer(Modifier.height(8.dp))
+                Text("Your most useful app", style = MaterialTheme.typography.titleMedium, color = NexCobaltBright)
             }
-            Spacer(Modifier.height(22.dp))
-            Text(
-                text = "NexBuild",
-                style = MaterialTheme.typography.displayLarge,
-                color = NexTextPrimary
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "AI-Powered Android Studio",
-                style = MaterialTheme.typography.titleMedium,
-                color = NexCobaltBright
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Build Apps. Anywhere. Anytime.",
-                style = MaterialTheme.typography.bodySmall,
-                color = NexTextMuted
-            )
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp)
-                .alpha(alpha.value),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "POWERED BY NEXBRAND",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = NexTextSecondary
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "© 2026 Nabil Rahman",
-                style = MaterialTheme.typography.bodySmall,
-                color = NexTextMuted
-            )
-        }
+        LinearProgressIndicator(
+            progress = { progress.value },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp).width(180.dp)
+        )
     }
 }
-
-private data class OnboardingPage(
-    val title: String,
-    val badge: String,
-    val description: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
-)
 
 @Composable
 fun OnboardingScreen(onComplete: () -> Unit) {

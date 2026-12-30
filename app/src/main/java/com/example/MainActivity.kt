@@ -358,6 +358,16 @@ private fun NexBuildApp(
                     }
 
                     composable(NexRoutes.AI_CHAT) {
+                        var aiTab by rememberSaveable { mutableStateOf(0) }
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.TabRow(selectedTabIndex = aiTab) {
+                                listOf("Chat", "Build with AI").forEachIndexed { index, title ->
+                                    androidx.compose.material3.Tab(selected = aiTab == index, onClick = { aiTab = index }, text = { Text(title) })
+                                }
+                            }
+                            if (aiTab == 1) {
+                                com.example.ui.screens.BuildWithAiScreen(onProject = studioVm::selectProject)
+                            } else {
                         AiChatScreen(
                             messages = chatMessages,
                             streamingText = streamingChat,
@@ -365,10 +375,12 @@ private fun NexBuildApp(
                             activeProject = activeProject,
                             settings = settings,
                             onBack = { navController.popBackStack() },
-                            onSend = { msg -> editorAiVm.sendChatMessage(msg, activeProject, settings) },
+                            onSend = { msg, img -> editorAiVm.sendChatMessage(msg, activeProject, settings, img) },
                             onClear = editorAiVm::clearChatHistory,
                             onDismissError = editorAiVm::clearChatError
                         )
+                            }
+                        }
                     }
 
                     composable(NexRoutes.CODE_EDITOR) {

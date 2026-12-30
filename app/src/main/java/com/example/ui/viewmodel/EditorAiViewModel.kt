@@ -291,7 +291,8 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
     fun sendChatMessage(
         userText: String,
         activeProject: ProjectEntity?,
-        settings: StudioSettings
+        settings: StudioSettings,
+        imageJpeg: ByteArray? = null
     ) {
         if (userText.isBlank() || _streamingChatText.value != null) return
         val scopeId = activeProject?.id ?: "global"
@@ -306,7 +307,7 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                     id = UUID.randomUUID().toString(),
                     projectId = scopeId,
                     role = "user",
-                    content = sanitizedText,
+                    content = if (imageJpeg != null) "📷 $sanitizedText" else sanitizedText,
                     modelUsed = "user",
                     createdAt = System.currentTimeMillis()
                 )
@@ -328,6 +329,7 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                 val (reply, modelUsed) = container.aiEngine.streamChatReply(
                     historyPairs = existing,
                     userMessage = sanitizedText,
+                    imageJpeg = imageJpeg,
                     projectContextSummary = contextSummary,
                     primaryModelName = settings.selectedModel,
                     allowFailover = settings.allowAutoFailover,
