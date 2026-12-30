@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "295255638416",
+    "project_id": "gen-lang-client-0342831135",
+    "storage_bucket": "gen-lang-client-0342831135.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295255638416:android:9b171c85907381c4cef315",
+        "android_client_info": {
+          "package_name": "com.nabil.nexbuild"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmhhTkDF-IE9FZsi8am2V-YIDvldcjvBQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

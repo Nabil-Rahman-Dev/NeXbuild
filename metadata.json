@@ -1,0 +1,6 @@
+{
+  "name": "NexBuild",
+  "description": "AI-powered Android development studio for generating, editing, importing, compiling, debugging, signing, and exporting Android apps directly on Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
