@@ -171,6 +171,13 @@ fun SplashScreen(onFinished: () -> Unit) {
     }
 }
 
+private data class OnboardingPage(
+    val title: String,
+    val badge: String,
+    val description: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
 @Composable
 fun OnboardingScreen(onComplete: () -> Unit) {
     val pages = remember {
