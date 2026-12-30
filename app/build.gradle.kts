@@ -62,6 +62,7 @@ android {
     // aapt2 ships as libaapt2.so and must be extracted to disk so it can be executed.
     jniLibs { useLegacyPackaging = true }
     resources { excludes += setOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/LICENSE*", "META-INF/NOTICE*") }
+    resources { pickFirsts += setOf("**/*.kotlin_builtins", "**/*.kotlin_module") }
   }
   buildFeatures {
     compose = true
