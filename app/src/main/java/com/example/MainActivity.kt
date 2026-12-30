@@ -1,5 +1,15 @@
 package com.example
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.example.ui.theme.NexPalette
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,7 +61,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.core.security.configureAppCheck
 import com.example.ui.navigation.NexRoutes
 import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.ArtifactManagerScreen
@@ -81,12 +90,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1: Mandatory Firebase App Check wiring with launch Intent before UI/ViewModels.
-        configureAppCheck(this, intent)
-
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.parseColor("#07090F")),
-            navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#07090F"))
+            statusBarStyle = SystemBarStyle.dark(Color.parseColor("#070B14")),
+            navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#070B14"))
         )
 
         // STEP 2: Render NexBuild Compose Studio.
@@ -95,12 +101,6 @@ class MainActivity : ComponentActivity() {
                 NexBuildApp()
             }
         }
-    }
-
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        configureAppCheck(this, intent)
     }
 }
 
@@ -153,6 +153,40 @@ private fun NexBuildApp(
 
     val activeProject = projects.firstOrNull { it.id == activeProjectId } ?: projects.firstOrNull()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val hasApiKey by studioVm.hasApiKey.collectAsStateWithLifecycle()
+    var keyPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalContext.current as ComponentActivity
+
+    LaunchedEffect(settings.themeId) {
+        NexPalette.apply(settings.themeId)
+        val bg = NexPalette.current.background.toArgb()
+        val bars = if (NexPalette.current.isLight) SystemBarStyle.light(bg, bg) else SystemBarStyle.dark(bg)
+        activity.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+    }
+
+    if (!hasApiKey && !keyPromptDismissed && currentRoute == NexRoutes.DASHBOARD) {
+        var key by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { keyPromptDismissed = true },
+            title = { Text("Gemini API key") },
+            text = {
+                OutlinedTextField(
+                    value = key, onValueChange = { key = it }, singleLine = true,
+                    label = { Text("Paste key from aistudio.google.com") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = key.isNotBlank(), onClick = {
+                    studioVm.saveApiKey(key)
+                    keyPromptDismissed = true
+                    navController.navigate(NexRoutes.RUNTIME_MANAGER)
+                }) { Text("Save & set up SDK") }
+            },
+            dismissButton = { TextButton(onClick = { keyPromptDismissed = true }) { Text("Later") } }
+        )
+    }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
@@ -371,6 +405,8 @@ private fun NexBuildApp(
                             buildLive = buildLive,
                             buildHistory = builds,
                             activeSigningAlias = activeSigningAlias,
+                            latestApk = artifacts.filter { it.projectId == activeProject?.id && it.type.endsWith("_APK") }
+                                .maxByOrNull { it.createdAt },
                             onStartBuild = studioVm::runBuild,
                             onCancelBuild = studioVm::cancelBuild,
                             onOpenLogs = { navController.navigate(NexRoutes.BUILD_LOGS) },
@@ -426,6 +462,10 @@ private fun NexBuildApp(
                     composable(NexRoutes.GEMINI_CONFIG) {
                         GeminiConfigScreen(
                             settings = settings,
+                            hasApiKey = hasApiKey,
+                            speedResult = studioVm.speedResult.collectAsStateWithLifecycle().value,
+                            onSaveKey = studioVm::saveApiKey,
+                            onSpeedTest = studioVm::pickFastestModel,
                             onUpdateSettings = studioVm::updateSettings,
                             onBack = { navController.popBackStack() }
                         )

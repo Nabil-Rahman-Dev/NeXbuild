@@ -83,6 +83,12 @@ fun RuntimeManagerScreen(
         if (uri != null) onImportBundle(uri, pendingComponentId)
     }
 
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(environment.installing) {
+        view.keepScreenOn = environment.installing
+        onDispose { view.keepScreenOn = false }
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(NexObsidian)) {
         NexTopBar(
             title = "Runtime Manager",
@@ -153,7 +159,7 @@ fun RuntimeManagerScreen(
                         enabled = !environment.installing,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (environment.installing) "Installing…" else if (environment.ready) "Repair / Update" else "Install Environment")
+                        Text(if (environment.installing) "Installing…" else if (environment.ready) "Repair / Update" else "Install All (SDK, NDK, Java, Gradle)")
                     }
                     if (environment.log.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -222,18 +228,15 @@ fun RuntimeManagerScreen(
                             color = NexCobaltBright
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            pendingComponentId = comp.id
-                            bundlePicker.launch(arrayOf("application/zip", "application/octet-stream"))
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.UploadFile, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (comp.status == "VERIFIED") "Replace Bundle (.zip)" else "Install Local Bundle (.zip)")
+                    if (comp.status != "VERIFIED") {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = onInstallEnvironment,
+                            enabled = !environment.installing,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (environment.installing) "Installing…" else "Install")
+                        }
                     }
                 }
             }

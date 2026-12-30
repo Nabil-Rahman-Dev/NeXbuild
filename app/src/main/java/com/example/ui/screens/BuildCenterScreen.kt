@@ -79,6 +79,7 @@ fun BuildCenterScreen(
     buildLive: BuildLiveState,
     buildHistory: List<BuildRecordEntity>,
     activeSigningAlias: String?,
+    latestApk: com.example.core.database.ArtifactEntity?,
     onStartBuild: (ProjectEntity, BuildTaskType) -> Unit,
     onCancelBuild: () -> Unit,
     onOpenLogs: () -> Unit,
@@ -90,6 +91,22 @@ fun BuildCenterScreen(
     val verifiedReq = components.count { it.required && it.status == "VERIFIED" }
     val totalReq = components.count { it.required }.coerceAtLeast(1)
     val nativeReady = verifiedReq == totalReq
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Opens the system installer as soon as a build started from this screen produces an APK.
+    var buildStartedAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0L) }
+    androidx.compose.runtime.LaunchedEffect(buildLive.isRunning, buildLive.lastStatus, latestApk?.id) {
+        if (buildLive.isRunning) {
+            if (buildStartedAt == 0L) buildStartedAt = System.currentTimeMillis()
+        } else if (buildStartedAt > 0L && buildLive.lastStatus == "SUCCESS" &&
+            latestApk != null && latestApk.createdAt >= buildStartedAt - 2000
+        ) {
+            buildStartedAt = 0L
+            com.example.core.storage.ArtifactShareHelper.installApk(context, latestApk)
+        } else if (buildLive.lastStatus != "SUCCESS") {
+            buildStartedAt = 0L
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(NexObsidian)) {
         NexTopBar(
@@ -145,7 +162,7 @@ fun BuildCenterScreen(
                         if (!nativeReady) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Native ARM64 toolchain components ($verifiedReq/$totalReq verified) are not yet installed. Pre-flight validation runs real XML, Manifest, Kotlin/Java, and secret checks. Install ARM64 bundles in Runtime Manager to execute local Gradle compilation — NexBuild never fakes APK output.",
+                                "Native ARM64 toolchain components ($verifiedReq/$totalReq verified) are not yet installed. Pre-flight validation runs real XML, Manifest, Kotlin/Java, and secret checks. Tap Install All in Runtime Manager to enable local Gradle compilation — NexBuild never fakes APK output.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NexAmber
                             )
@@ -189,6 +206,26 @@ fun BuildCenterScreen(
                                 testTag = "build_center_run_btn"
                             )
                         }
+                    }
+                }
+            }
+
+            if (latestApk != null && !buildLive.isRunning) {
+                item {
+                    NexCard {
+                        Text("APK ready: ${latestApk.fileName}", style = MaterialTheme.typography.titleMedium, color = NexTextPrimary)
+                        Spacer(Modifier.height(10.dp))
+                        NexGradientButton(
+                            text = "Install APK",
+                            icon = Icons.Default.PlayArrow,
+                            onClick = { com.example.core.storage.ArtifactShareHelper.installApk(context, latestApk) },
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "build_center_install_btn"
+                        )
+                        OutlinedButton(
+                            onClick = { com.example.core.storage.ArtifactShareHelper.shareArtifact(context, latestApk) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Share APK") }
                     }
                 }
             }

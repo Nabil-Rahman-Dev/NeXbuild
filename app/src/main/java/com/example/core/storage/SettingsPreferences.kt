@@ -15,7 +15,7 @@ private val Context.nexPrefs: DataStore<Preferences> by preferencesDataStore(nam
 
 data class StudioSettings(
     val onboardingDone: Boolean = false,
-    val selectedModel: String = "gemini-4-hydrogen",
+    val selectedModel: String = "gemini-3.5-flash-lite",
     val fallbackModel: String = "gemini-3.5-flash-lite",
     val allowAutoFailover: Boolean = true,
     val includeProjectContextInAi: Boolean = true,
@@ -28,7 +28,8 @@ data class StudioSettings(
     val thermalGuardEnabled: Boolean = true,
     val offlineCacheMode: Boolean = false,
     val maxRamAllocationMb: Int = 1536,
-    val runtimeMirrorUrl: String = ""
+    val runtimeMirrorUrl: String = "",
+    val themeId: String = "aurora"
 )
 
 class SettingsPreferences(private val context: Context) {
@@ -36,7 +37,7 @@ class SettingsPreferences(private val context: Context) {
     val settingsFlow: Flow<StudioSettings> = context.nexPrefs.data.map { p ->
         StudioSettings(
             onboardingDone = p[ONBOARDING_DONE] ?: false,
-            selectedModel = p[SELECTED_MODEL] ?: "gemini-4-hydrogen",
+            selectedModel = p[SELECTED_MODEL] ?: "gemini-3.5-flash-lite",
             fallbackModel = p[FALLBACK_MODEL] ?: "gemini-3.5-flash-lite",
             allowAutoFailover = p[ALLOW_FAILOVER] ?: true,
             includeProjectContextInAi = p[INCLUDE_CONTEXT] ?: true,
@@ -49,7 +50,8 @@ class SettingsPreferences(private val context: Context) {
             thermalGuardEnabled = p[THERMAL_GUARD] ?: true,
             offlineCacheMode = p[OFFLINE_MODE] ?: false,
             maxRamAllocationMb = p[MAX_RAM_MB] ?: 1536,
-            runtimeMirrorUrl = p[RUNTIME_MIRROR_URL] ?: ""
+            runtimeMirrorUrl = p[RUNTIME_MIRROR_URL] ?: "",
+                themeId = p[THEME_ID] ?: "aurora"
         )
     }
 
@@ -57,7 +59,7 @@ class SettingsPreferences(private val context: Context) {
         context.nexPrefs.edit { prefs ->
             val current = StudioSettings(
                 onboardingDone = prefs[ONBOARDING_DONE] ?: false,
-                selectedModel = prefs[SELECTED_MODEL] ?: "gemini-4-hydrogen",
+                selectedModel = prefs[SELECTED_MODEL] ?: "gemini-3.5-flash-lite",
                 fallbackModel = prefs[FALLBACK_MODEL] ?: "gemini-3.5-flash-lite",
                 allowAutoFailover = prefs[ALLOW_FAILOVER] ?: true,
                 includeProjectContextInAi = prefs[INCLUDE_CONTEXT] ?: true,
@@ -70,7 +72,8 @@ class SettingsPreferences(private val context: Context) {
                 thermalGuardEnabled = prefs[THERMAL_GUARD] ?: true,
                 offlineCacheMode = prefs[OFFLINE_MODE] ?: false,
                 maxRamAllocationMb = prefs[MAX_RAM_MB] ?: 1536,
-                runtimeMirrorUrl = prefs[RUNTIME_MIRROR_URL] ?: ""
+                runtimeMirrorUrl = prefs[RUNTIME_MIRROR_URL] ?: "",
+                themeId = prefs[THEME_ID] ?: "aurora"
             )
             val next = transform(current)
             prefs[ONBOARDING_DONE] = next.onboardingDone
@@ -88,10 +91,12 @@ class SettingsPreferences(private val context: Context) {
             prefs[OFFLINE_MODE] = next.offlineCacheMode
             prefs[MAX_RAM_MB] = next.maxRamAllocationMb
             prefs[RUNTIME_MIRROR_URL] = next.runtimeMirrorUrl
+            prefs[THEME_ID] = next.themeId
         }
     }
 
     companion object {
+        private val THEME_ID = stringPreferencesKey("theme_id")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val SELECTED_MODEL = stringPreferencesKey("selected_model")
         private val FALLBACK_MODEL = stringPreferencesKey("fallback_model")

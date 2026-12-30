@@ -8,7 +8,6 @@ import com.example.core.database.AiMessageEntity
 import com.example.core.database.ProjectEntity
 import com.example.core.security.PathSecurity
 import com.example.core.security.SecretRedactor
-import com.example.core.security.formatFirebaseAiError
 import com.example.core.storage.StudioSettings
 import com.example.engine.DiagnosticLogEntry
 import com.example.gemini.AiFilePatch
@@ -331,7 +330,6 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                     userMessage = sanitizedText,
                     projectContextSummary = contextSummary,
                     primaryModelName = settings.selectedModel,
-                    fallbackModelName = settings.fallbackModel,
                     allowFailover = settings.allowAutoFailover,
                     onChunk = { accumulated, _ ->
                         _streamingChatText.value = accumulated
@@ -359,7 +357,7 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 Log.e(TAG, "AI Chat failed", e)
                 _streamingChatText.value = null
-                _chatError.value = formatFirebaseAiError(e, "Failed to reach Gemini AI.")
+                _chatError.value = formatAiError(e, "Failed to reach Gemini AI.")
             }
         }
     }
@@ -377,7 +375,6 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                     filePath = active.relativePath,
                     codeContent = content,
                     primaryModelName = settings.selectedModel,
-                    fallbackModelName = settings.fallbackModel,
                     allowFailover = settings.allowAutoFailover,
                     onChunk = { acc -> _aiAssistState.value = AiAssistState.Streaming(actionLabel, acc) }
                 )
@@ -387,7 +384,7 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _aiAssistState.value = AiAssistState.Error(formatFirebaseAiError(e, "AI assist failed."))
+                _aiAssistState.value = AiAssistState.Error(formatAiError(e, "AI assist failed."))
             }
         }
     }
@@ -430,7 +427,6 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                     sanitizedLogs = redaction.sanitizedText,
                     relevantFiles = filesMap,
                     primaryModelName = settings.selectedModel,
-                    fallbackModelName = settings.fallbackModel,
                     allowFailover = settings.allowAutoFailover,
                     onStatus = { status -> _repairState.value = RepairState.Analyzing(status) }
                 )
@@ -457,7 +453,7 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI error diagnosis failed", e)
-                _repairState.value = RepairState.Error(formatFirebaseAiError(e, "Diagnosis failed."))
+                _repairState.value = RepairState.Error(formatAiError(e, "Diagnosis failed."))
             }
         }
     }
@@ -498,3 +494,5 @@ class EditorAiViewModel(application: Application) : AndroidViewModel(application
         private const val MAX_REPAIR_CONTEXT_CHARS = 60_000
     }
 }
+
+private fun formatAiError(e: Exception, fallback: String): String = e.message?.takeIf { it.isNotBlank() } ?: fallback

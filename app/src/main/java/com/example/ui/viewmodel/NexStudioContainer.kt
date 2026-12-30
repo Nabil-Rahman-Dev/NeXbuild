@@ -16,7 +16,7 @@ import com.example.importer.ZipProjectEngine
 
 /**
  * Manual dependency container wiring local persistence, storage, security,
- * NELBE build engine, ZIP importer, and Firebase AI Logic client.
+ * NELBE build engine, ZIP importer, and Gemini API client.
  */
 class NexStudioContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -40,5 +40,5 @@ class NexStudioContainer(context: Context) {
                 .setMinSdkVersion(24).setV1SigningEnabled(false).setV2SigningEnabled(true).build().sign()
         }
     )
-    val aiEngine = NexBuildAiEngine()
+    val aiEngine = NexBuildAiEngine { keystoreVault.decryptSecret("gemini_api_key") }
 }

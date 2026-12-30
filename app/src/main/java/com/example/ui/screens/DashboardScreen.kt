@@ -163,7 +163,7 @@ fun DashboardScreen(
                         .padding(20.dp)
                 ) {
                     NexStatusPill(
-                        text = "GEMINI 4 HYDROGEN",
+                        text = "GEMINI FLASH",
                         tone = StatusTone.INFO
                     )
                     Spacer(Modifier.height(10.dp))

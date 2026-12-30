@@ -254,7 +254,7 @@ fun CodeEditorScreen(
             val vScroll = rememberScrollState()
             val hScroll = rememberScrollState()
             val lineCount = remember(activeTab.content) { activeTab.content.count { it == '\n' } + 1 }
-            val highlightTransform = remember(activeTab.extension) {
+            val highlightTransform = remember(activeTab.extension, com.example.ui.theme.NexPalette.current) {
                 VisualTransformation { text ->
                     TransformedText(
                         SyntaxHighlighter.highlight(text.text, activeTab.extension),

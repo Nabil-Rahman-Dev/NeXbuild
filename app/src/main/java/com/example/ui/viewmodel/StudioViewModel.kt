@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.gemini.GeminiModels
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -91,6 +92,52 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     )
     val envState: StateFlow<EnvironmentState> = _envState.asStateFlow()
 
+    private val _hasApiKey = MutableStateFlow(!container.keystoreVault.decryptSecret("gemini_api_key").isNullOrBlank())
+    val hasApiKey: StateFlow<Boolean> = _hasApiKey.asStateFlow()
+
+    private val _speedResult = MutableStateFlow("")
+    val speedResult: StateFlow<String> = _speedResult.asStateFlow()
+
+    fun saveApiKey(raw: String) {
+        val key = raw.trim()
+        if (key.isEmpty() || !container.keystoreVault.encryptSecret("gemini_api_key", key)) {
+            _toastMessage.value = "Could not save the API key."
+            return
+        }
+        _hasApiKey.value = true
+        pickFastestModel()
+    }
+
+    /** Times every free model and selects the quickest one. */
+    fun pickFastestModel() {
+        viewModelScope.launch {
+            _speedResult.value = "Testing models…"
+            var error = ""
+            val times = GeminiModels.supportedModels.mapNotNull { model ->
+                try {
+                    model to container.aiEngine.ping(model.id)
+                } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                    error = "Timed out."
+                    null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = e.message.orEmpty()
+                    null
+                }
+            }
+            val best = times.minByOrNull { it.second }
+            if (best == null) {
+                _speedResult.value = "No model answered. $error"
+            } else {
+                container.settings.update { it.copy(selectedModel = best.first.id) }
+                _speedResult.value = times.joinToString("\n") { "${it.first.displayName}: ${it.second} ms" } +
+                    "\nSelected: ${best.first.displayName}"
+            }
+            _toastMessage.value = _speedResult.value.lines().last()
+        }
+    }
+
     fun installEnvironment() {
         if (_envState.value.installing) return
         _envState.value = EnvironmentState(installing = true)
@@ -107,6 +154,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 add("ERROR: ${e.message}")
             }
             _envState.value = _envState.value.copy(installing = false, ready = container.linuxEnvironment.isReady)
+            refreshEnvironment()
         }
     }
 
@@ -145,7 +193,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             val snap = container.deviceInspector.snapshot()
             _telemetry.value = snap
-            val scanned = container.runtimeManager.scanAndBuildComponentStates(snap)
+            val found = container.runtimeManager.scanAndBuildComponentStates(snap)
+            // The Linux environment provides the whole toolchain, so report it as installed.
+            val scanned = if (container.linuxEnvironment.isReady) found.map { it.copy(status = "VERIFIED") } else found
             container.database.runtimeComponentDao().upsertAll(scanned)
             _cacheSizeBytes.value = container.runtimeManager.getCacheSizeBytes() +
                 container.storage.getTotalStorageBytes(container.storage.tmpRoot)

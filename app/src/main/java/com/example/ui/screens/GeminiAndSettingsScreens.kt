@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.NexPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,11 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.example.core.security.AppCheckProviderMode
 import com.example.core.security.SigningProfile
-import com.example.core.security.applyCustomDebugToken
-import com.example.core.security.clearCustomDebugToken
-import com.example.core.security.getAppCheckStatus
 import com.example.core.storage.Sha256Util
 import com.example.core.storage.StudioSettings
 import com.example.gemini.GeminiModels
@@ -121,16 +118,17 @@ private fun ToolRow(icon: ImageVector, title: String, subtitle: String, tint: an
 @Composable
 fun GeminiConfigScreen(
     settings: StudioSettings,
+    hasApiKey: Boolean,
+    speedResult: String,
+    onSaveKey: (String) -> Unit,
+    onSpeedTest: () -> Unit,
     onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    var appCheckStatus by remember { mutableStateOf(getAppCheckStatus(context)) }
-    var debugTokenInput by remember { mutableStateOf("") }
-    var showTokenEditor by remember { mutableStateOf(false) }
+    var keyInput by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize().background(NexObsidian)) {
-        NexTopBar(title = "Gemini Configuration", subtitle = "Firebase AI Logic • App Check Secured", onBack = onBack)
+        NexTopBar(title = "Gemini Configuration", subtitle = "Your own API key • Free-tier models", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -138,97 +136,26 @@ fun GeminiConfigScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                val isHealthy = appCheckStatus.mode != AppCheckProviderMode.UNCONFIGURED
-                NexCard(borderColor = (if (isHealthy) NexEmerald else NexRose).copy(alpha = 0.45f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Shield, null, tint = if (isHealthy) NexEmerald else NexRose, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (isHealthy) "App Check Active" else "App Check Needs Setup",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (isHealthy) NexEmerald else NexRose
-                            )
-                        }
-                        NexStatusPill(
-                            text = when (appCheckStatus.mode) {
-                                AppCheckProviderMode.RECAPTCHA_ENTERPRISE -> "RECAPTCHA"
-                                AppCheckProviderMode.DEBUG_TOKEN_INTENT -> "HARNESS"
-                                AppCheckProviderMode.DEBUG_TOKEN_CUSTOM -> "CUSTOM TOKEN"
-                                AppCheckProviderMode.UNCONFIGURED -> "UNCONFIGURED"
-                            },
-                            tone = if (isHealthy) StatusTone.SUCCESS else StatusTone.ERROR
-                        )
-                    }
+                NexCard {
+                    Text(if (hasApiKey) "API key saved" else "Add your Gemini API key", style = MaterialTheme.typography.titleMedium, color = if (hasApiKey) NexEmerald else NexRose)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        appCheckStatus.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NexTextSecondary
+                    OutlinedTextField(
+                        value = keyInput,
+                        onValueChange = { keyInput = it },
+                        label = { Text(if (hasApiKey) "Replace key" else "Paste key") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth().testTag("gemini_api_key_input")
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Project: ${appCheckStatus.projectId}\nPackage: ${appCheckStatus.packageName}\nreCAPTCHA Key: ${if (appCheckStatus.hasRecaptchaKey) "Provisioned" else "Missing"}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = JetBrainsMonoFamily,
-                        color = NexCobaltBright
-                    )
-                    if (appCheckStatus.maskedDebugToken != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Debug Token: ${appCheckStatus.maskedDebugToken}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = JetBrainsMonoFamily,
-                            color = NexTextMuted
-                        )
+                    Button(onClick = { onSaveKey(keyInput); keyInput = "" }, enabled = keyInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text("Save key")
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { showTokenEditor = !showTokenEditor },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (showTokenEditor) "Hide Token" else "Debug Token")
-                        }
-                        if (appCheckStatus.hasVerifiedDebugToken) {
-                            OutlinedButton(
-                                onClick = {
-                                    appCheckStatus = clearCustomDebugToken(context)
-                                    debugTokenInput = ""
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Use reCAPTCHA")
-                            }
-                        }
+                    OutlinedButton(onClick = onSpeedTest, enabled = hasApiKey, modifier = Modifier.fillMaxWidth()) {
+                        Text("Speed test & pick fastest model")
                     }
-                    if (showTokenEditor) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = debugTokenInput,
-                            onValueChange = { debugTokenInput = it },
-                            label = { Text("Firebase App Check Debug Token UUID") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("gemini_debug_token_input")
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                appCheckStatus = applyCustomDebugToken(context, debugTokenInput)
-                                if (appCheckStatus.hasVerifiedDebugToken) {
-                                    debugTokenInput = ""
-                                    showTokenEditor = false
-                                }
-                            },
-                            enabled = debugTokenInput.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().testTag("gemini_save_debug_token_btn")
-                        ) {
-                            Text("Save & Activate Debug Token")
-                        }
+                    if (speedResult.isNotEmpty()) {
+                        Text(speedResult, style = MaterialTheme.typography.bodySmall, color = NexTextSecondary)
                     }
                 }
             }
@@ -266,7 +193,7 @@ fun GeminiConfigScreen(
                     Spacer(Modifier.height(8.dp))
                     SettingSwitchRow(
                         "Automatic Failover",
-                        "Switch to Gemini 3.5 Flash-Lite on transient timeouts/429/503",
+                        "Switch to another Flash-Lite model on timeouts/429/503",
                         settings.allowAutoFailover
                     ) { v -> onUpdateSettings { it.copy(allowAutoFailover = v) } }
                     SettingSwitchRow(
@@ -313,6 +240,25 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                NexCard {
+                    Text("Theme", style = MaterialTheme.typography.titleMedium, color = NexTextPrimary)
+                    NexPalette.all.forEach { palette ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onUpdateSettings { it.copy(themeId = palette.id) } },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = settings.themeId == palette.id, onClick = { onUpdateSettings { it.copy(themeId = palette.id) } })
+                            Text(palette.label, color = NexTextPrimary, modifier = Modifier.weight(1f))
+                            listOf(palette.background, palette.accent, palette.accent2).forEach {
+                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).background(it).border(1.dp, NexBorder, RoundedCornerShape(9.dp)))
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 NexCard {
                     Text("Code Editor", style = MaterialTheme.typography.titleMedium, color = NexTextPrimary)
