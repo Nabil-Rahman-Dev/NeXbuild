@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.nabil.nexbuild"
-    minSdk = 24
+    minSdk = 26
     targetSdk = 28
     versionCode = 1
     versionName = "1.0"
@@ -65,7 +65,7 @@ android {
   packaging {
     // aapt2 ships as libaapt2.so and must be extracted to disk so it can be executed.
     jniLibs { useLegacyPackaging = true }
-    resources { excludes += setOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/LICENSE*", "META-INF/NOTICE*") }
+    resources { excludes += setOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "META-INF/DEPENDENCIES", "META-INF/versions/**") }
   }
   buildFeatures {
     compose = true
